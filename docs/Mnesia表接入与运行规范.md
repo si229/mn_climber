@@ -51,8 +51,10 @@ Schema，也不提供通用 CRUD。
 `mn_climber_upgrade` attribute 扫描。发现只在 `mn_climber` 启动时执行一次；
 运行期修改开关不会热更新定义。
 
-公共依赖库若只返回通用表定义，不应开启自身的 `use_mn_climber`。由消费方
-App 提供表定义入口，才能保持数据所有权与运行开关一致。
+公共依赖库若只是被动返回通用表定义、没有独立 OTP Application 生命周期，不应开启自身的
+`use_mn_climber`，应由消费方的表拥有者 App 提供表定义入口。若公共依赖本身就是独立 OTP
+Application，并明确拥有该表、监督树和启动验证，则由公共依赖 App 自己开启
+`use_mn_climber` 并声明表定义；消费 App 只能声明依赖和运行配置，不得重复聚合同一张表。
 
 ## 3. 表定义必须有集中入口
 
@@ -436,7 +438,7 @@ Application 必须在 `my_app_mnesia_store:init/0` 成功后才启动 supervisor
 
 ## 10. 上线前检查清单
 
-- [ ] 只有表拥有者 App 开启 `use_mn_climber`。
+- [ ] 只有表拥有者 App 开启 `use_mn_climber`；独立公共 OTP App 拥有表时也遵守同一规则。
 - [ ] 每个 App 只有一个可发现的集中表定义入口。
 - [ ] 所有表都有 record、record_name、attributes、match、type 和明确 copy。
 - [ ] 持久表使用 `disc_copies`，且失败时不降级。

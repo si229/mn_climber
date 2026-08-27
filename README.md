@@ -23,9 +23,11 @@ mn_climber
 `mn_climber` 启动时执行一次；启动后再修改 `use_mn_climber` 不会自动重新发现模块，必须按
 正常 OTP 启动顺序重新启动相关 Application。
 
-公共依赖库若只提供通用表定义，不应为了被发现而全局开启自己的 `use_mn_climber`。由消费工程
-在自己的 Storage Application 中提供一个 `mn_climber_table` 表入口模块，并从公共库返回表定义，
-可以让是否启用 Mnesia 继续由消费工程决定。
+公共依赖库若只是被动提供表定义、没有自己的 OTP Application 生命周期，不应为了被发现而
+全局开启 `use_mn_climber`；应由消费工程的表拥有者 App 聚合定义。若公共依赖本身就是独立
+OTP Application，并明确拥有表、监督树和启动验证（例如 `wz_id`），则由该依赖 App 自己设置
+`use_mn_climber=true`、声明 `mn_climber_table`，消费工程只声明 Application 依赖和运行配置，
+不得再次聚合同一张表。
 
 ## auto_init开关说明
 ```erlang
