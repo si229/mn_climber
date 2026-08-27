@@ -3,14 +3,37 @@ mn_climber
 从rabbitmq server的代码中,分离了与`mnesia`相关的模块,同时去除了集群的相关代码
 
 ## 使用
-只需将`mn_climber`加入到应用的依赖应用列表即可,并且将`{use_mn_climber, true}`加入到应用的`env`
+将 `mn_climber` 加入应用依赖，并在**拥有 Mnesia 表的 OTP Application** 环境中显式配置：
+
+```erlang
+{my_storage_app, [
+    {use_mn_climber, true}
+]}
+```
+
+该配置既可以写在 `my_storage_app.app.src` 的 `env`，也可以由 `sys.config` 覆盖。
+`mn_climber` 启动时只扫描同时满足以下条件的模块：
+
+1. 模块属于一个已经 loaded 的 OTP Application；
+2. 该 Application 的 `use_mn_climber` 为 `true`；
+3. 模块声明了 `-behaviour(mn_climber_table)` 或 `-behavior(mn_climber_table)`；
+4. 模块出现在该 Application 的 `modules` 列表中。
+
+未配置或配置为 `false` 的 Application 不参与表定义与 upgrade attribute 扫描。扫描只在
+`mn_climber` 启动时执行一次；启动后再修改 `use_mn_climber` 不会自动重新发现模块，必须按
+正常 OTP 启动顺序重新启动相关 Application。
+
+公共依赖库若只提供通用表定义，不应为了被发现而全局开启自己的 `use_mn_climber`。由消费工程
+在自己的 Storage Application 中提供一个 `mn_climber_table` 表入口模块，并从公共库返回表定义，
+可以让是否启用 Mnesia 继续由消费工程决定。
 
 ## auto_init开关说明
 ```erlang
 {auto_init, true} % 打开开关(默认)
 {auto_init, false} % 关闭开关
 ```
-打开开关之后,当本应用启动时会检查所有应用的模块,模块的`behavior(behaviour)`设置为`mn_climber_table`会被视为`表定义模块`,格式如下:
+打开开关之后，`mn_climber` 启动时会检查所有已启用 Application 的模块；模块的
+`behavior(behaviour)` 设置为 `mn_climber_table` 会被视为表定义模块，格式如下：
 ```erlang
 -behavior(mn_climber_table).
 
@@ -24,7 +47,8 @@ table_definitions() ->
         ]}
     ].
 ```
-`mn_climber_table:definitions()`函数会调用所有`表定义模块`的方法`table_definitions/0`来获取表定义;
+`mn_climber:definitions/0` 返回启动时收集到的全部定义；内部发现过程会调用所有表定义模块的
+`table_definitions/0`。
 
 之后相关函数会获取到`mneisa`数据库里面的所有表然后与代码里面的表定义`mn_climber_table:definitions()`对比,做如下的检查:
 * 检查1:如果代码定义里面没有这张表,将会根据代码里的定义创建这个表.
