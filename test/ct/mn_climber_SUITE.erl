@@ -5,7 +5,17 @@
 %%%-------------------------------------------------------------------
 -module(mn_climber_SUITE).
 -include_lib("common_test/include/ct.hrl").
--compile(export_all).
+
+-export([
+    all/0,
+    init_per_testcase/2,
+    end_per_testcase/2,
+    empty_db_no_table/1,
+    empty_db_create_table/1,
+    table_conflict/1,
+    auto_upgrade/1,
+    rename_node_name/1
+]).
 
 all() -> [
     empty_db_no_table,

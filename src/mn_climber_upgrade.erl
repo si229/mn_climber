@@ -21,7 +21,7 @@
     ensure_backup_removed/0
 ]).
 
--include("mn_climber_log.hrl").
+-include_lib("kernel/include/logger.hrl").
 
 -define(VERSION_FILENAME, "schema_version").
 -define(LOCK_FILENAME, "schema_upgrade_lock").
@@ -104,7 +104,7 @@ take_backup() ->
     BackupDir = backup_dir(),
     case mn_climber_mnesia:copy_db(BackupDir) of
         ok ->
-            ?INFO("upgrades: Mnesia dir backed up to ~p~n", [BackupDir]);
+            ?LOG_INFO("upgrades: Mnesia dir backed up to ~p", [BackupDir]);
         {error, E} ->
             throw({could_not_back_up_mnesia_dir, E, BackupDir})
     end.
@@ -118,7 +118,7 @@ ensure_backup_removed() ->
 
 remove_backup() ->
     ok = mn_climber_file:recursive_delete([backup_dir()]),
-    ?INFO("upgrades: Mnesia backup removed~n", []).
+    ?LOG_INFO("upgrades: Mnesia backup removed", []).
 
 -spec maybe_upgrade_mnesia() -> 'ok'.
 maybe_upgrade_mnesia() ->
@@ -139,16 +139,16 @@ maybe_upgrade_mnesia() ->
 
 apply_upgrades(Upgrades, Fun) ->
     ok = mn_climber_file:lock_file(lock_filename()),
-    ?INFO("mnesia upgrades: ~w to apply~n", [length(Upgrades)]),
+    ?LOG_INFO("mnesia upgrades: ~w to apply", [length(Upgrades)]),
     mn_climber_misc:ensure_ok(mnesia:start(), cannot_start_mnesia),
     Fun(),
-    [apply_upgrade(Upgrade) || Upgrade <- Upgrades],
-    ?INFO("mnesia upgrades: All upgrades applied successfully~n"),
+    lists:foreach(fun apply_upgrade/1, Upgrades),
+    ?LOG_INFO("mnesia upgrades: All upgrades applied successfully"),
     ok = mn_climber_version:record_desired(),
     ok = file:delete(lock_filename()).
 
 apply_upgrade({M, F}) ->
-    ?INFO("mnesia upgrades: Applying ~w:~w~n", [M, F]),
+    ?LOG_INFO("mnesia upgrades: Applying ~w:~w", [M, F]),
     ok = apply(M, F, []).
 
 %% -------------------------------------------------------------------

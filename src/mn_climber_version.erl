@@ -32,7 +32,7 @@
 
 %% -------------------------------------------------------------------
 
--spec recorded() -> rabbit_types:ok_or_error2(version(), any()).
+-spec recorded() -> {ok, version()} | {error, term()}.
 recorded() ->
     case mn_climber_file:read_term_file(schema_filename()) of
         {ok, [V]} -> {ok, V};
@@ -64,7 +64,7 @@ desired() -> with_upgrade_graph(fun heads/1).
 -spec record_desired() -> 'ok'.
 record_desired() -> record(desired()).
 
--spec upgrades_required() -> rabbit_types:ok_or_error2([step()], any()).
+-spec upgrades_required() -> {ok, [step()]} | {error, term()}.
 upgrades_required() ->
     case recorded_for_upgrades() of
         {error, enoent} ->

@@ -23,7 +23,7 @@ Schema，也不提供通用 CRUD。
 
 ```erlang
 {application, my_app, [
-    {applications, [kernel, stdlib, lager, mn_climber, mnesia]},
+    {applications, [kernel, stdlib, mn_climber, mnesia]},
     {env, [
         {use_mn_climber, true}
     ]},

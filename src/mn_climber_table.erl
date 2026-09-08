@@ -24,7 +24,7 @@
     get_definitions_from_modules/0
 ]).
 
--include("mn_climber_log.hrl").
+-include_lib("kernel/include/logger.hrl").
 
 -type retry() :: boolean().
 -type table_name() :: atom().
@@ -73,9 +73,8 @@ wait(TableNames, Retry) ->
     wait(TableNames, Timeout, Retries).
 
 wait(TableNames, Timeout, Retries) ->
-    %% We might be in ctl here for offline ops, in which case we can't
-    %% get_env() for the rabbit app.
-    ?INFO("Waiting for Mnesia tables for ~p ms, ~p retries left~n",
+    %% Offline operations use the same bounded wait policy as application startup.
+    ?LOG_INFO("Waiting for Mnesia tables for ~p ms, ~p retries left",
         [Timeout, Retries - 1]),
     Result =
         case mnesia:wait_for_tables(TableNames, Timeout) of
@@ -92,7 +91,7 @@ wait(TableNames, Timeout, Retries) ->
         {1, {error, _} = Error} ->
             throw(Error);
         {_, {error, Error}} ->
-            ?WARNING("Error while waiting for Mnesia tables: ~p~n", [Error]),
+            ?LOG_WARNING("Error while waiting for Mnesia tables: ~p", [Error]),
             wait(TableNames, Timeout, Retries - 1);
         _ ->
             wait(TableNames, Timeout, Retries - 1)
@@ -116,10 +115,11 @@ retry_timeout() ->
     end.
 
 -spec force_load() -> 'ok'.
-force_load() -> [mnesia:force_load_table(T) || T <- names()], ok.
+force_load() ->
+    lists:foreach(fun mnesia:force_load_table/1, names()).
 
 -spec is_present() -> boolean().
-is_present() -> names() -- mnesia:system_info(tables) =:= [].
+is_present() -> (names() -- mnesia:system_info(tables)) =:= [].
 
 -spec is_empty() -> boolean().
 is_empty() -> is_empty(names()).
@@ -127,7 +127,7 @@ is_empty() -> is_empty(names()).
 is_empty(Names) ->
     lists:all(fun(Tab) -> mnesia:dirty_first(Tab) == '$end_of_table' end, Names).
 
--spec check_schema_integrity(retry()) -> rabbit_types:ok_or_error(any()).
+-spec check_schema_integrity(retry()) -> ok | {error, term()}.
 check_schema_integrity(Retry) ->
     Tables = mnesia:system_info(tables),
     CheckTabDefResult = check(

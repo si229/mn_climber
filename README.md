@@ -1,6 +1,7 @@
 mn_climber
 =====
-从rabbitmq server的代码中,分离了与`mnesia`相关的模块,同时去除了集群的相关代码
+从 RabbitMQ Server 早期代码中分离出的 Mnesia 表结构管理库，当前版本面向 Erlang/OTP 27，
+使用 OTP Logger 和标准文件 API，不再依赖 Lager 或 RabbitMQ 内部模块。
 
 ## 使用
 将 `mn_climber` 加入应用依赖，并在**拥有 Mnesia 表的 OTP Application** 环境中显式配置：

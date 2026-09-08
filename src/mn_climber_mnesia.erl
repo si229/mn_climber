@@ -28,7 +28,7 @@
     ensure_mnesia_dir/0
 ]).
 
--include("mn_climber_log.hrl").
+-include_lib("kernel/include/logger.hrl").
 
 -export_type([node_type/0]).
 -type node_type() :: disc | ram.
@@ -43,7 +43,7 @@ init() ->
     ensure_mnesia_dir(),
     case is_virgin_node() of
         true ->
-            ?INFO("Database directory at ~s is empty. Initialising from scratch...~n",
+            ?LOG_INFO("Database directory at ~s is empty. Initialising from scratch...",
                 [dir()]),
             init_from_config();
         false ->
@@ -56,18 +56,16 @@ init() ->
 init_from_config() ->
     ok = create_schema().
 
-%% return node to its virgin state, where it is not member of any
-%% cluster, has no cluster configuration, no local database, and no
-%% persisted messages
+%% Return the local node to an empty Mnesia state.
 -spec reset() -> 'ok'.
 reset() ->
     ensure_mnesia_not_running(),
-    ?INFO("Resetting Rabbit~n", []),
+    ?LOG_INFO("Resetting Mnesia schema", []),
     mn_climber_misc:ensure_ok(mnesia:delete_schema([node()]), cannot_delete_schema),
     wipe().
 
 wipe() ->
-    %% remove persisted messages and any other garbage we find
+    %% Remove the local Mnesia files after the schema has been deleted.
     ok = mn_climber_file:recursive_delete(filelib:wildcard(dir() ++ "/*")),
     ok.
 
@@ -129,7 +127,7 @@ ensure_schema_integrity() ->
             throw({error, {schema_integrity_check_failed, Reason}})
     end.
 
--spec copy_db(file:filename()) -> rabbit_types:ok_or_error(any()).
+-spec copy_db(file:filename()) -> ok | {error, term()}.
 copy_db(Destination) ->
     ok = ensure_mnesia_not_running(),
     mn_climber_file:recursive_copy(dir(), Destination).
@@ -200,7 +198,7 @@ create_schema() ->
 %%    ok.
 
 wait_for(Condition) ->
-    ?INFO("Waiting for ~p...~n", [Condition]),
+    ?LOG_INFO("Waiting for ~p...", [Condition]),
     timer:sleep(1000).
 
 start_mnesia() ->
@@ -212,7 +210,7 @@ stop_mnesia() ->
     ensure_mnesia_not_running().
 
 is_virgin_node() ->
-    case prim_file:list_dir(dir()) of
+    case file:list_dir(dir()) of
         {error, enoent} -> true;
         {ok, []} -> true;
         {ok, _} -> false

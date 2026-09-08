@@ -1,8 +1,8 @@
 {application, mn_climber, [
     {description, "An OTP library"},
-    {vsn, "0.2.1"},
+    {vsn, "0.3.0"},
     {registered, []},
-    {applications, [kernel, stdlib, lager]},
+    {applications, [kernel, stdlib]},
     {env, [
         {auto_upgrade, true},
         {auto_init, true}

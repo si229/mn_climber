@@ -15,7 +15,7 @@
 %%
 
 -module(mn_climber_mnesia_rename).
--include("mn_climber_log.hrl").
+-include_lib("kernel/include/logger.hrl").
 
 -export([
     rename/2,
@@ -59,7 +59,7 @@ rename(Node, NodeMapList) ->
         %% database while the cluster is running. *Do not* contact the
         %% cluster while this is happening, we are likely to get
         %% confused.
-        application:set_env(kernel, dist_auto_connect, never),
+        ok = application:set_env(kernel, dist_auto_connect, never),
 
         %% Take a copy we can restore from if we abandon the
         %% rename. We don't restore from the "backup" since restoring
@@ -80,7 +80,6 @@ rename(Node, NodeMapList) ->
     end.
 
 become(BecomeNode) ->
-    error_logger:tty(false),
     case net_adm:ping(BecomeNode) of
         pong ->
             exit({node_running, BecomeNode});
@@ -114,11 +113,8 @@ prepare(Node, NodeMapList) ->
                    [N] -> N;
                    [] -> Node
                end,
-    NodeMap = dict:from_list(NodeMapList),
-    ToNode = case dict:find(FromNode, NodeMap) of
-                 {ok, N2} -> N2;
-                 error -> FromNode
-             end,
+    NodeMap = maps:from_list(NodeMapList),
+    ToNode = maps:get(FromNode, NodeMap, FromNode),
 
     %% Check that we are in the cluster, all old nodes are in the
     %% cluster, and no new nodes are.
@@ -154,12 +150,12 @@ maybe_finish() ->
 finish(FromNode, ToNode) ->
     case node() of
         ToNode ->
-            ?INFO("Restarting as primary after rename from ~s to ~s~n",
+            ?LOG_INFO("Restarting as primary after rename from ~s to ~s",
                 [FromNode, ToNode]),
             delete_rename_files(),
             ok;
         FromNode ->
-            ?INFO("Abandoning rename from ~s to ~s since we are still ~s~n",
+            ?LOG_INFO("Abandoning rename from ~s to ~s since we are still ~s",
                 [FromNode, ToNode, FromNode]),
             ok = mn_climber_file:recursive_delete([mn_climber_mnesia:dir()]),
             ok = mn_climber_file:recursive_copy(mnesia_copy_dir(), mn_climber_mnesia:dir()),
@@ -167,7 +163,7 @@ finish(FromNode, ToNode) ->
         _ ->
             %% Boot will almost certainly fail but we might as
             %% well just log this
-            ?INFO("Rename attempted from ~s to ~s but we are ~s - ignoring.~n",
+            ?LOG_INFO("Rename attempted from ~s to ~s but we are ~s - ignoring.",
                 [FromNode, ToNode, node()])
     end.
 
@@ -197,10 +193,7 @@ convert_backup(NodeMap, FromBackup, ToBackup) ->
         end, switched).
 
 lookup_node(OldNode, NodeMap) ->
-    case dict:find(OldNode, NodeMap) of
-        {ok, NewNode} -> NewNode;
-        error -> OldNode
-    end.
+    maps:get(OldNode, NodeMap, OldNode).
 
 update_term(NodeMap, L) when is_list(L) ->
     [update_term(NodeMap, I) || I <- L];
